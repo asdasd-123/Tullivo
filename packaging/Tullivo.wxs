@@ -1,0 +1,87 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Tullivo" Manufacturer="Tullivo" Version="$(var.Version)"
+           Language="1033" Scope="perUser" InstallerVersion="500" Compressed="yes"
+           UpgradeCode="7123F17C-08B6-4888-BDF4-AC208C8E6916">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Tullivo is already installed."
+                  AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
+    <Icon Id="Tullivo.ico" SourceFile="$(var.Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="Tullivo.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPCOMMENTS" Value="Import and browse trail camera photos and videos." />
+    <Property Id="DefaultUIFont" Value="BodyFont" />
+    <Binary Id="Robin" SourceFile="$(var.Icon)" />
+    <UI>
+      <TextStyle Id="BodyFont" FaceName="Segoe UI" Size="10" />
+      <TextStyle Id="TitleFont" FaceName="Segoe UI" Size="14" Bold="yes" Green="95" Red="15" Blue="76" />
+      <Dialog Id="Welcome" Width="335" Height="173" Title="Tullivo setup">
+        <Control Id="Logo" Type="Icon" X="17" Y="15" Width="34" Height="34" Text="Robin" IconSize="32" />
+        <Control Id="Title" Type="Text" X="61" Y="19" Width="252" Height="24" Text="{\TitleFont}Install Tullivo" />
+        <Control Id="Intro" Type="Text" X="20" Y="57" Width="295" Height="35" Text="Browse your wildlife photos and videos. You will find Tullivo on your desktop and in the Start menu." />
+        <Control Id="Scope" Type="Text" X="20" Y="97" Width="295" Height="28" Text="This sets up the app for your Windows account. Your pictures and memory cards stay as they are." />
+        <Control Id="Divider" Type="Line" X="0" Y="132" Width="335" Height="0" />
+        <Control Id="Cancel" Type="PushButton" X="174" Y="142" Width="66" Height="20" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Begin" Type="PushButton" X="248" Y="142" Width="69" Height="20" Default="yes" Text="Install">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+      <Dialog Id="Progress" Width="335" Height="136" Title="Tullivo setup" Modeless="yes">
+        <Control Id="Title" Type="Text" X="20" Y="15" Width="295" Height="24" Text="{\TitleFont}Setting up Tullivo" />
+        <Control Id="Details" Type="Text" X="20" Y="43" Width="295" Height="20" Text="Please wait while Windows installs the app." />
+        <Control Id="Bar" Type="ProgressBar" X="20" Y="67" Width="295" Height="13">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="248" Y="101" Width="69" Height="20" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelSetup" />
+        </Control>
+      </Dialog>
+      <Dialog Id="CancelSetup" Width="265" Height="85" Title="Tullivo setup">
+        <Control Id="Prompt" Type="Text" X="16" Y="12" Width="230" Height="21" Text="Would you like to stop installing Tullivo?" />
+        <Control Id="Yes" Type="PushButton" X="108" Y="48" Width="62" Height="20" Text="Stop">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="No" Type="PushButton" X="179" Y="48" Width="68" Height="20" Cancel="yes" Default="yes" Text="Continue">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+      <Dialog Id="Completed" Width="335" Height="151" Title="Tullivo setup">
+        <Control Id="Logo" Type="Icon" X="17" Y="15" Width="34" Height="34" Text="Robin" IconSize="32" />
+        <Control Id="Title" Type="Text" X="61" Y="19" Width="252" Height="24" Text="{\TitleFont}Tullivo is ready" />
+        <Control Id="Intro" Type="Text" X="20" Y="56" Width="295" Height="44" Text="Double-click the robin on your desktop and plug in your memory card. In Settings you can ask Tullivo to open automatically next time." />
+        <Control Id="Divider" Type="Line" X="0" Y="110" Width="335" Height="0" />
+        <Control Id="Finish" Type="PushButton" X="248" Y="120" Width="69" Height="20" Default="yes" Cancel="yes" Text="Finish">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+      <InstallUISequence>
+        <Show Dialog="Welcome" Before="Progress" Condition="NOT Installed" />
+        <Show Dialog="Progress" Before="ExecuteAction" Condition="NOT Installed" />
+        <Show Dialog="Completed" OnExit="success" Condition="NOT Installed" />
+      </InstallUISequence>
+    </UI>
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Tullivo">
+          <Component Id="AppShortcuts" Guid="6918A1BF-E20B-42C0-9726-D60C219D790F" Bitness="always64">
+            <RegistryValue Root="HKCU" Key="Software\Tullivo" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+            <Shortcut Id="LaunchTullivo" Directory="ProgramMenuFolder" Name="Tullivo"
+                      WorkingDirectory="INSTALLFOLDER" Target="[INSTALLFOLDER]Tullivo.exe"
+                      Description="Import and browse wildlife photos and videos" Icon="Tullivo.ico" />
+            <Shortcut Id="DesktopTullivo" Directory="DesktopFolder" Name="Tullivo"
+                      WorkingDirectory="INSTALLFOLDER" Target="[INSTALLFOLDER]Tullivo.exe"
+                      Description="Open your wildlife library" Icon="Tullivo.ico" />
+            <RemoveFolder Id="RemoveAppFolderIfEmpty" Directory="INSTALLFOLDER" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder" />
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="Complete" Title="Tullivo" Level="1">
+      <ComponentRef Id="AppShortcuts" />
+      <ComponentGroupRef Id="ApplicationFiles" />
+    </Feature>
+  </Package>
+</Wix>

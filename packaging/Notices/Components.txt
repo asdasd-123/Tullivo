@@ -1,0 +1,38 @@
+Tullivo for Windows | Third-party components
+
+The local viewer uses .NET, Avalonia, SkiaSharp, HarfBuzzSharp, ANGLE,
+MicroCom and Tmds.DBus. The library uses LiteDB, MetadataExtractor and
+XmpCore. Multimedia playback uses LibVLCSharp and VideoLAN LibVLC.
+
+The accompanying notice files contain software licences and credits.
+See packages.txt for dependency versions. Nothing in the optional
+analysis worker installs Python, a model or model weights.
+
+VideoLAN LibVLC 3.0.23.1 for Windows and LibVLCSharp 3.10.1
+Copyright the VideoLAN contributors. Distributed under LGPL 2.1 or
+later. Individual modules retain their own licences. The native VLC
+modules are distributed separately in libvlc. Source and build details
+are available from the upstream projects.
+
+https://code.videolan.org/videolan/libvlc-nuget
+https://code.videolan.org/videolan/LibVLCSharp
+https://download.videolan.org/pub/videolan/vlc/3.0.23/
+https://www.videolan.org/developers/vlc.html
+
+XmpCore 6.1.10.1
+Copyright 2015-2021, Drew Noakes and contributors. Derived from the
+Adobe XMP Toolkit. Project and licence references from the package
+
+https://github.com/drewnoakes/xmp-core-dotnet/
+https://www.adobe.com/devnet/xmp/library/eula-xmp-library-java.html
+
+Other projects
+
+https://github.com/dotnet/runtime
+https://github.com/AvaloniaUI/Avalonia
+https://github.com/mono/SkiaSharp
+https://github.com/harfbuzz/harfbuzz
+https://github.com/kekekeks/MicroCom
+https://github.com/tmds/Tmds.DBus
+https://github.com/litedb-org/LiteDB
+https://github.com/drewnoakes/metadata-extractor-dotnet

@@ -1,0 +1,70 @@
+TULLIVO   |   Your wildlife photos and videos
+=============================================
+
+1   Open Tullivo
+
+    If you have a ZIP, choose Extract All in Windows first. Open the
+    extracted Tullivo folder and double-click the robin (Tullivo.exe).
+    Keep the other folders beside it. You can put a shortcut on the
+    desktop. No separate video player is needed.
+
+    If you used the installer, open Tullivo from the desktop or Start.
+    You only need one of these versions.
+
+2   Plug in your camera card
+
+    Leave Tullivo open and insert the card. If it doesn't appear, click
+    Import from card, then Choose a folder. Choose the card or the folder
+    that contains your photos and videos.
+
+    To have Tullivo open by itself in future, go to Settings, tick
+    "Open Tullivo when I insert a camera card" and save the settings.
+    To quit completely, right-click the robin by the clock and choose Quit.
+
+3   Save your pictures
+
+    Look at the library folder. Click Change folder if you prefer another
+    location. Type a place such as Garden if you want it added to all new
+    pictures. Choose Import everything, or Choose first to pick a few.
+
+    While choosing, press S to choose a file and D to skip one. The arrow
+    keys let you browse. Press Done, then Import chosen.
+
+    Using the same card again? Click Find new files if it appears.
+    Tullivo compares possible matches and shows just the new files.
+    Use Show all on card to see everything again.
+
+    Leave the card connected until Tullivo shows the results. It checks
+    the copies and skips duplicates. If you stop, you can try again.
+    Your card is never erased. Eject it in Windows before unplugging it.
+
+4   Enjoy your wildlife library
+
+    Click a picture to see it or play a video. Add tags such as Deer, Bird
+    or Garden, type your own and click +, or write a note. Click the heart
+    to remember a favourite. Click Library to return.
+
+    Search for a word, a month or a place. Use Filters for a date range.
+    Use Clear to see everything again. To tag several files at once, use
+    Select, click the pictures and choose Tag selected.
+
+    To send a photo or video, open it and click Show in Explorer.
+    Drag the highlighted file into your email as an attachment.
+    You can also press Ctrl + C in the viewer to copy a file and
+    Ctrl + V in another folder or an email to paste it.
+
+    Space pauses video. Ctrl and the arrow keys jump two seconds.
+    Z zooms a photo. Esc takes you back.
+
+5   Get a new version
+
+    Open Settings and click Check for updates. If an update is ready,
+    click Download and install. Tullivo checks the file, then closes.
+    Click Install in Windows, then Finish. Open Tullivo using the robin
+    on the desktop. If you started with a ZIP, use that desktop shortcut
+    from now on. Your saved library and settings stay in place.
+
+Keep a backup of the whole library folder, including its .tullivo folder.
+This keeps both your originals and their tags. Quit Tullivo before copying
+or moving a library. Choose the new folder in Settings afterwards.
+If you remove the app, turn off automatic opening in Settings first.
