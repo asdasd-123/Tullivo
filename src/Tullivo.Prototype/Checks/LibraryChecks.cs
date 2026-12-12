@@ -138,9 +138,17 @@ internal static class LibraryChecks
             {
                 var seen = new LibraryQuery("autumn orchard").Apply(reopened.All()).Single();
                 Check(File.Exists(seen.Media(moved).Path) && seen.Favourite, "Personal edits and file references survive moving the whole library");
-                var cardInfo = new KnownCard("ABCD", "Mum's camera", ["Garden"]);
-                new LibrarySettings(moved).Remember(cardInfo).Save();
+                var cardInfo = new KnownCard("ABCD", "Trail camera", ["Garden"]);
+                var settingsPath = Path.Combine(AppFiles.FamilyRoot, "settings.json");
+                File.WriteAllBytes(settingsPath, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+                    new { Folder = moved, LowMemory = false, Cards = new[] { cardInfo } }));
                 var loaded = LibrarySettings.Read();
+                Check(loaded is { LowMemory: false, Detector: ScanProfile.Thorough, Device: ScanDevice.Automatic, SamplesPerSecond: 2 },
+                    "Settings from version 1.0 retain the library and receive detector defaults");
+                (loaded with { Detector = ScanProfile.Compact, Device = ScanDevice.Cpu, SamplesPerSecond = 8 }).Save();
+                loaded = LibrarySettings.Read();
+                Check(loaded is { Detector: ScanProfile.Compact, Device: ScanDevice.Cpu, SamplesPerSecond: 8 },
+                    "Detector, processing device and frame sampling persist");
                 Check(loaded.LibraryFolder() == moved && loaded.Lookup(cardInfo.Key)?.UsualTags[0] == "Garden", "Settings remember a library and card independently of the drive letter");
                 var edits = reopened.All();
                 var record = edits.First();

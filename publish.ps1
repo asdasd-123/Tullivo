@@ -45,6 +45,7 @@ try {
     Copy-Item -LiteralPath 'output/pdf/Tullivo-Quick-Guide.pdf' -Destination $app
     $notices = Join-Path $app 'Notices'
     Copy-Item -LiteralPath 'packaging/Notices' -Destination $notices -Recurse
+    Copy-Item -LiteralPath 'LICENSE' -Destination "$notices/Tullivo.txt"
     $assets = Get-Content -LiteralPath "$project/obj/project.assets.json" -Raw | ConvertFrom-Json
     $packages = @($assets.packageFolders.PSObject.Properties.Name)
     $lockFile = Get-Content -LiteralPath "$project/packages.lock.json" -Raw | ConvertFrom-Json
@@ -56,6 +57,9 @@ try {
         'HarfBuzzSharp.NativeAssets.Win32' = 'LICENSE.txt'
         'SkiaSharp.NativeAssets.Win32' = 'LICENSE.txt'
         'LiteDB' = 'LICENSE'
+        'Microsoft.AI.DirectML' = 'LICENSE.txt'
+        'Microsoft.ML.OnnxRuntime.DirectML' = 'LICENSE'
+        'Microsoft.ML.OnnxRuntime.Managed' = 'LICENSE.txt'
     }
     foreach ($dependency in $thirdParty.Keys) {
         $ver = $lockFile.dependencies.'net10.0'.$dependency.resolved
@@ -63,6 +67,10 @@ try {
         $files = @($packages | ForEach-Object { Join-Path $_ $rel } | Where-Object { Test-Path -LiteralPath $_ })
         if (!$files.Count) { throw "Missing $dependency notice" }
         Copy-Item -LiteralPath $files[0] -Destination "$notices/$dependency.txt"
+        if ($dependency -like 'Microsoft.*') {
+            $folder = Split-Path -Parent $files[0]
+            Copy-Item -LiteralPath (Join-Path $folder 'ThirdPartyNotices.txt') -Destination "$notices/$dependency-Third-Party.txt"
+        }
     }
     $runtime = Get-Content -LiteralPath "$project/bin/Release/net10.0/win-x64/Tullivo.runtimeconfig.json" -Raw | ConvertFrom-Json
     $rt = ($runtime.runtimeOptions.includedFrameworks | Where-Object name -eq 'Microsoft.NETCore.App').version

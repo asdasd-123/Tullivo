@@ -5,7 +5,7 @@ param(
     [string]$Notes = ''
 )
 
-# Attach only the installer and signed descriptor to the selected source commit.
+# Attach the installer, portable archive, checksums and signed update descriptor.
 # Never change repository visibility or push source from a release script.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -21,6 +21,7 @@ try {
     if (!$feed.Contains('const string Repository = "' + $repo + '"')) { throw 'The release location does not match the app.' }
     if ($PSVersionTable.PSVersion.Major -lt 7 -or !$IsWindows) { throw 'Use PowerShell 7 on the Windows release PC.' }
     $msi = (Resolve-Path -LiteralPath 'artifacts/Tullivo-Setup-x64.msi').Path
+    $zip = (Resolve-Path -LiteralPath 'artifacts/Tullivo-Windows-x64.zip').Path
     $unpacked = & ./packaging/Verify-Package.ps1 -WithInstaller
     & ./packaging/Sign-Update.ps1
     $description = (Resolve-Path -LiteralPath 'artifacts/Tullivo-Windows-x64.update').Path
@@ -47,7 +48,7 @@ try {
     $pushed = & gh api "repos/$repo/commits/$commit" --jq '.sha'
     if ($LASTEXITCODE -ne 0 -or $pushed -ne $commit) { throw 'Push this source commit to GitHub before publishing.' }
     if (!$Notes) { $Notes = "Tullivo $Version for Windows x64. Open Tullivo-Setup-x64.msi and follow the prompts. The .update file is for the app." }
-    & gh release create "v$Version" $msi $description --repo $repo --target $commit --title "Tullivo $Version" --notes $Notes --latest
+    & gh release create "v$Version" $msi $zip "$msi.sha256" "$zip.sha256" $description --repo $repo --target $commit --title "Tullivo $Version" --notes $Notes --latest
     if ($LASTEXITCODE -ne 0) { throw 'GitHub did not confirm publication.' }
 } finally {
     $env:TULLIVO_CHECK_ROOT = $previousCheckRoot

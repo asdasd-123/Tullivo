@@ -67,7 +67,8 @@ internal static class LibraryImport
     }
 
     public static ImportReport Copy(LibraryCatalogue library, string source, IReadOnlyList<MediaItem> items,
-        string[] commonTags, CancellationToken token, IProgress<ImportProgress>? progress = null)
+        string[] commonTags, CancellationToken token, IProgress<ImportProgress>? progress = null,
+        IReadOnlyDictionary<string, ScanMatch>? detected = null)
     {
         LibraryPaths.Distinct(source, library.Root);
         var report = new ImportReport();
@@ -103,7 +104,10 @@ internal static class LibraryImport
                 try
                 {
                     library.CheckConnected();
-                    var entry = CopyOne(library, source, item, commonTags, report.Batch, started, suggestions, token, buffer,
+                    ScanMatch? match = null;
+                    if (detected != null && !detected.TryGetValue(item.Identity, out match))
+                        throw new InvalidDataException("This file was not part of the selection. Check the card again.");
+                    var entry = CopyOne(library, source, item, commonTags, report.Batch, started, suggestions, match, token, buffer,
                         (phase, part) => Tick(phase, part));
                     if (entry.Batch == report.Batch && report.Seen.Add(entry.Id))
                         report.Added.Add(entry);
@@ -129,13 +133,19 @@ internal static class LibraryImport
     }
 
     private static LibraryEntry CopyOne(LibraryCatalogue library, string source, MediaItem item,
-        string[] tags, string batch, long importedTicks, TagSuggestions suggestions, CancellationToken token, byte[] buffer,
+        string[] tags, string batch, long importedTicks, TagSuggestions suggestions, ScanMatch? match, CancellationToken token, byte[] buffer,
         Action<string, double> tick)
     {
         CheckLocation(source, item);
         CheckSource(item);
         if (item.Length == 0) throw new InvalidDataException("This file is empty.");
         using var input = Read(item.Path);
+        void CheckSelection(string hash)
+        {
+            if (match != null && hash != match.Hash)
+                throw new IOException("The file changed since the scan. Open the card and scan it again.");
+        }
+        string[] Hints(string hash) => match?.Suggestions ?? suggestions.Read(item, hash);
         string? sourceHash = null;
         LibraryEntry? previous = null;
 
@@ -144,6 +154,7 @@ internal static class LibraryImport
         if (library.HasLength(item.Length))
         {
             sourceHash = Hash(input, null, token, buffer, bytes => tick("Comparing", .35 * bytes / item.Length));
+            CheckSelection(sourceHash);
             previous = library.Find(sourceHash);
             if (previous is not null)
             {
@@ -154,7 +165,7 @@ internal static class LibraryImport
                     CheckSource(item);
                     if (previous.Suggestions is not { Length: > 0 })
                     {
-                        var hints = suggestions.Read(item, sourceHash);
+                        var hints = Hints(sourceHash);
                         if (hints.Length > 0) { previous.Suggestions = hints; library.Record(previous); }
                     }
                     return previous;
@@ -173,6 +184,7 @@ internal static class LibraryImport
             {
                 owned = true;
                 var copyHash = Hash(input, output, token, buffer, n => tick("Copying", initial + (1 - initial) * .65 * n / item.Length));
+                CheckSelection(copyHash);
                 if (sourceHash != null && sourceHash != copyHash) throw new IOException("The original changed while reading it. Try importing again.");
                 sourceHash = copyHash;
                 output.Flush(flushToDisk: true);
@@ -216,7 +228,7 @@ internal static class LibraryImport
                 IsVideo = item.IsVideo, Length = item.Length, CameraTicks = recorded.Ticks,
                 ModifiedTicks = File.GetLastWriteTimeUtc(target).Ticks, ImportedTicks = importedTicks, Batch = batch,
                 Tags = WildlifeTags.Normalise((previous?.Tags ?? []).Concat(tags).Concat(item.Labels)),
-                Suggestions = previous?.Suggestions is { Length: > 0 } known ? known : suggestions.Read(item, sourceHash),
+                Suggestions = previous?.Suggestions is { Length: > 0 } known ? known : Hints(sourceHash),
                 Favourite = (previous?.Favourite ?? false) || item.Favourite, Note = previous?.Note ?? item.Caption
             };
             library.CheckConnected();
@@ -229,14 +241,14 @@ internal static class LibraryImport
         }
     }
 
-    private static void CheckSource(MediaItem item)
+    internal static void CheckSource(MediaItem item)
     {
         var info = new FileInfo(item.Path);
         if (!info.Exists || info.Length != item.Length || info.LastWriteTimeUtc != item.ModifiedUtc ||
             info.LinkTarget != null) throw new IOException("The original changed or disappeared. Reopen the card and try again.");
     }
 
-    private static void CheckLocation(string source, MediaItem item)
+    internal static void CheckLocation(string source, MediaItem item)
     {
         var expected = LibraryPaths.Resolve(source, item.RelativePath);
         if (!string.Equals(expected, Path.GetFullPath(item.Path), StringComparison.OrdinalIgnoreCase))
@@ -244,7 +256,7 @@ internal static class LibraryImport
         LibraryPaths.CheckParents(source, expected);
     }
 
-    private static FileStream Read(string path) =>
+    internal static FileStream Read(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.Read, BlockSize, FileOptions.SequentialScan);
 
     private static bool Matches(string path, string hash, long length, CancellationToken token, byte[] buffer, Action<long> report)
@@ -255,7 +267,7 @@ internal static class LibraryImport
         return Hash(stream, null, token, buffer, report) == hash;
     }
 
-    private static string Hash(Stream input, Stream? output, CancellationToken token, byte[] buffer, Action<long> report)
+    internal static string Hash(Stream input, Stream? output, CancellationToken token, byte[] buffer, Action<long> report)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long done = 0;

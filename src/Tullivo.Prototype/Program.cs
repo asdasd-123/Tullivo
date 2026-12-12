@@ -22,6 +22,7 @@ internal static class Program
             if (args.Contains("--update-check")) return UpdateChecks.Run(args).GetAwaiter().GetResult();
             if (args.Contains("--shell-check") && OperatingSystem.IsWindows()) return ExplorerChecks.Run();
             if (args.Contains("--library-check")) return LibraryChecks.Run();
+            if (args.Contains("--scan-check")) return Task.Run(() => ScanChecks.RunAsync(args)).GetAwaiter().GetResult();
             if (args.Contains("--scale-check")) return ScaleChecks.Run();
             if (args.Contains("--log-check")) return Task.Run(DiagnosticsChecks.RunAsync).GetAwaiter().GetResult();
             if (args.Contains("--self-test"))
@@ -83,7 +84,8 @@ internal static class AppFiles
         if (!args.Any(a => a.EndsWith("-check") || a == "--self-test")) return;
         if (Environment.GetEnvironmentVariable("TULLIVO_CHECK_ROOT") is { Length: > 0 } path)
             CheckDirectory = Path.GetFullPath(path);
-        else if (args.Contains("--library-check") || args.Contains("--family-check") || args.Contains("--watch-check") ||
+        else if (args.Contains("--scan-check") ||
+                 args.Contains("--library-check") || args.Contains("--family-check") || args.Contains("--watch-check") ||
                  args.Contains("--update-check") || args.Contains("--shell-check") || args.Contains("--scale-check"))
             CheckDirectory = Path.Combine(Path.GetTempPath(), "TullivoChecks", Guid.NewGuid().ToString("N"));
         if (args.Contains("--watch-check"))

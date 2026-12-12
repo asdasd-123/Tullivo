@@ -25,10 +25,24 @@ TULLIVO   |   Your wildlife photos and videos
 
     Look at the library folder. Click Change folder if you prefer another
     location. Type a place such as Garden if you want it added to all new
-    pictures. Choose Import everything, or Choose first to pick a few.
+    pictures. Choose one of these options.
 
-    While choosing, press S to choose a file and D to skip one. The arrow
-    keys let you browse. Press Done, then Import chosen.
+    Manually choose first
+    Press S to choose a file and D to skip one. The arrow keys let you
+    browse. Press Done, then import the files you chose.
+
+    Choose automatically
+    Look for wildlife or people. Videos are selected first when available.
+    Tick Photos to include them. The first scan downloads a free detector.
+    Your pictures stay on this computer. Leave the card connected and the
+    computer awake. You can minimise the window. Review the results and
+    check the total size before importing. The detector can miss things.
+    Check unreadable files and files with no match before reusing the card.
+    In Settings, Compact uses less memory and CPU only avoids using the GPU.
+
+    Import everything
+    Copies all listed files, including files you skipped. Check the total
+    size and folder before confirming.
 
     Using the same card again? Click Find new files if it appears.
     Tullivo compares possible matches and shows just the new files.

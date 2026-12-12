@@ -5,8 +5,24 @@ MicroCom and Tmds.DBus. The library uses LiteDB, MetadataExtractor and
 XmpCore. Multimedia playback uses LibVLCSharp and VideoLAN LibVLC.
 
 The accompanying notice files contain software licences and credits.
-See packages.txt for dependency versions. Nothing in the optional
-analysis worker installs Python, a model or model weights.
+See packages.txt for dependency versions. Automatic selection uses
+ONNX Runtime, DirectML, Windows Media Foundation, Vortice and SharpGen.
+With your consent Tullivo downloads MegaDetector RT-DETR weights from
+the Microsoft SPARROW catalogue. These are Apache 2.0 model variants
+by Microsoft AI for Good Lab. Each model's licence and attribution
+are saved alongside its weights. Thorough mode can also download the
+Apache-2.0 RT-DETRv2 R101 model from ONNX Community on Hugging Face,
+based on Peking University's RT-DETRv2. Models are not in this package.
+The separate Advanced review worker does not install Python or weights.
+
+https://github.com/microsoft/MegaDetector
+https://github.com/microsoft/SPARROW-Engine
+https://doi.org/10.5281/zenodo.15398270
+https://github.com/microsoft/onnxruntime
+https://github.com/microsoft/DirectML
+https://huggingface.co/onnx-community/rtdetr_v2_r101vd-ONNX
+https://huggingface.co/PekingU/rtdetr_v2_r101vd
+https://www.apache.org/licenses/LICENSE-2.0
 
 VideoLAN LibVLC 3.0.23.1 for Windows and LibVLCSharp 3.10.1
 Copyright the VideoLAN contributors. Distributed under LGPL 2.1 or

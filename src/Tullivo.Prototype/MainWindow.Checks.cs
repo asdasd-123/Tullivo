@@ -164,14 +164,16 @@ public sealed partial class MainWindow
         var reportPath = Path.Combine(AppFiles.Root, "ui-check-result.txt");
         Directory.CreateDirectory(AppFiles.Root);
         File.WriteAllText(reportPath, "RUNNING: packaged photo/video transition check\n");
-        using var watchdog = new System.Threading.Timer(_ =>
-        {
-            File.AppendAllText(reportPath, "FAIL: UI did not complete photo/video transitions within 30 seconds.\n");
-            Environment.Exit(2);
-        }, null, 30_000, Timeout.Infinite);
         try
         {
-            var demo = await Task.Run(() => DemoMedia.Create());
+            // Generate enough photos to bracket the clip before starting
+            // the playback deadline. Encoding JPEGs is outside the test.
+            var demo = await Task.Run(() => DemoMedia.Create(count: 16));
+            using var watchdog = new System.Threading.Timer(_ =>
+            {
+                File.AppendAllText(reportPath, "FAIL: UI did not complete photo/video transitions within 30 seconds.\n");
+                Environment.Exit(2);
+            }, null, 30_000, Timeout.Infinite);
             await LoadFolder(demo);
             Show(0);
             await Task.Delay(500);

@@ -206,27 +206,52 @@ public sealed partial class MainWindow
     private void UpdateChoices()
     {
         if (_family!.InLibrary) return;
-        _state.Text = _items[_index].Decision switch
+        var item = _items[_index];
+        var matches = _family.ScanMatches;
+        var status = matches?.GetValueOrDefault(item.Identity)?.Level switch
         {
-            Decision.Keep => "Chosen", Decision.Discard => "Skipped", _ => ""
+            MatchLevel.Likely => "Included",
+            MatchLevel.Possible => _family.IncludePossible ? "Included" : "Excluded",
+            MatchLevel.None => "No match",
+            _ => ""
+        };
+        _state.Text = item.Decision switch
+        {
+            Decision.Keep => "Chosen", Decision.Discard => "Skipped", _ => status
         };
         _state.HorizontalAlignment = HorizontalAlignment.Right;
         _undoPick!.IsEnabled = _undo.Count > 0;
-        SetButton(_backButton!, $"Done  ·  {_keepCount:N0} chosen", "back", _keepCount == 0 ? Tone.Night : Tone.NightOn);
+        if (matches != null) SetButton(_backButton!, "Back to results", "back", Tone.Night);
+        else SetButton(_backButton!, $"Done  ·  {_keepCount:N0} chosen", "back", _keepCount == 0 ? Tone.Night : Tone.NightOn);
     }
 
     private void UpdateTags(MediaItem item)
     {
-        var hints = _family!.Captures?[_index].Suggestions
-            .Where(tag => !item.Labels.Contains(tag, WildlifeTags.Comparer)).ToArray() ?? [];
-        _suggestions!.IsVisible = hints.Length > 0;
-        _suggestions.Content = hints.Length == 0 ? null : Stack(6, Text("Suggested by analysis", 13, Dim),
-            Wrap(5, hints.Select(tag => (Control)Ui.Button(tag, () =>
+        var match = _family!.ScanMatches?.GetValueOrDefault(item.Identity);
+        var hints = (_family.Captures?[_index].Suggestions ?? match?.Suggestions ?? [])
+            .Where(tag => !item.Labels.Contains(tag, WildlifeTags.Comparer)).ToArray();
+        var suggestions = Stack(6);
+        if (item.IsVideo && match?.FirstHit is > .25 and var hit)
+        {
+            var jump = Ui.Button($"Show match at {TimeSpan.FromSeconds(hit):m\\:ss\\.f}", () =>
+            {
+                if (!_closing && _index >= 0 && ReferenceEquals(item, _items[_index]))
+                    SeekTo((long)Math.Max(0, hit * 1000 - 250), "detected_moment");
+            }, "film", Tone.Night, true);
+            suggestions.Children.Add(jump);
+        }
+        if (hints.Length > 0)
+        {
+            suggestions.Children.Add(Text("Suggested by analysis", 13, Dim));
+            suggestions.Children.Add(Wrap(5, hints.Select(tag => (Control)Ui.Button(tag, () =>
             {
                 if (_closing || _index < 0 || !ReferenceEquals(item, _items[_index])) return;
                 item.Labels = WildlifeTags.Normalise(item.Labels.Append(tag));
                 UpdateTags(item); EditedPicture();
             }, "plus", Tone.Night, true)).ToArray()));
+        }
+        _suggestions!.IsVisible = suggestions.Children.Count > 0;
+        _suggestions.Content = suggestions;
         foreach (var tag in item.Labels)
             if (!_chips.ContainsKey(tag)) AddExtraChip(tag);
         _moreTags!.IsVisible = _moreTags.Children.Count > 0;

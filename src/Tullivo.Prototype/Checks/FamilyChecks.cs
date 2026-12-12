@@ -76,11 +76,11 @@ internal sealed partial class FamilyWindow
                 if (samples == null) DemoMedia.Create(dir, 14);
                 else
                 {
-                    string[] names = ["IM_00014.JPG", "IM_00021.JPG", "IM_00068.JPG", "VD_02138.MP4", "IM_00811.JPG"];
-                    var all = Directory.GetFiles(samples, "*", SearchOption.AllDirectories).Where(MediaScanner.Supported).ToArray();
-                    var picked = names.Select(n => all.FirstOrDefault(p => Path.GetFileName(p) == n))
-                        .OfType<string>().Concat(all.Where(p => p.EndsWith(".JPG", StringComparison.OrdinalIgnoreCase))).Distinct().Take(14).ToArray();
-                    foreach (var path in picked) File.Copy(path, Path.Combine(dir, Path.GetFileName(path)));
+                    var all = MediaScanner.Scan(samples, default);
+                    var picked = all.Where(x => x.Path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)).Take(13)
+                        .Append(all.First(x => x.IsVideo)).ToArray();
+                    for (var i = 0; i < picked.Length; ++i)
+                        File.Copy(picked[i].Path, Path.Combine(dir, $"{i:D4}" + Path.GetExtension(picked[i].Path)));
                 }
             });
             await ReceiveCards([card]);
@@ -88,6 +88,7 @@ internal sealed partial class FamilyWindow
             _tagBatch!.Text = "Garden";
             _remember!.IsChecked = true; _nameCard!.Text = "Garden camera";
             await log.Picture(this, "04-card");
+            await CheckImportChoices(log);
             await ReceiveCards([card]);
             log.Check(_tagBatch.Text == "Garden" && _batchTags == "Garden", "Same insertion did not steal focus or reset tags");
             var original = _items.Select(x => x.Identity).ToArray();
@@ -112,9 +113,16 @@ internal sealed partial class FamilyWindow
             log.Check(_newItems?.Count == _items.Count - 1 && !Offered.Contains(_items[0]) && Offered.Contains(_items[1]),
                 "Find new files excludes the verified keeper and retains the skipped one");
             await log.Picture(this, "07b-new-files");
+            await CheckAutomaticSelection(log, root);
+            await ScanSource(card.Source, card, true);
             ShowWholeCard();
-            await BeginImport(false);
-            log.Check(_report?.Duplicates == 1 && _report.Problems.Count == 0 && _entries.Count == _items.Count, "Repeat import skips existing content");
+            FamilyCheckLog.Click(_everything);
+            var confirm = await WaitForDialog();
+            log.Check(confirm.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("includes files you skipped") == true),
+                "Whole-card confirmation warns about skipped files");
+            FamilyCheckLog.Click(FindAction(confirm, "Copy everything"));
+            await FamilyCheckLog.Until(() => !Busy && _report != null, "Full import did not finish", 60000);
+            log.Check(_report?.Duplicates == 3 && _report.Problems.Count == 0 && _entries.Count == _items.Count, "Repeat import skips existing content");
             log.Check(original.SequenceEqual(MediaScanner.Scan(card.Source, default).Select(x => x.Identity)), "Original paths, sizes and timestamps unchanged");
             var imported = _report!.Seen;
             await ScanSource(card.Source, card);
@@ -279,6 +287,77 @@ internal sealed partial class FamilyWindow
         await opened;
     }
 
+    private async Task<Window> WaitForDialog()
+    {
+        await FamilyCheckLog.Until(() => OwnedWindows.Count == 1, "Dialog did not open");
+        return OwnedWindows.Single();
+    }
+
+    private static Button FindAction(Window window, string label) => window.GetVisualDescendants().OfType<Button>()
+        .First(b => b.IsVisible && Avalonia.Automation.AutomationProperties.GetName(b)?.StartsWith(label, StringComparison.Ordinal) == true);
+
+    private async Task CheckImportChoices(FamilyCheckLog log)
+    {
+        FamilyCheckLog.Click(_everything);
+        var confirm = await WaitForDialog();
+        log.Check(confirm.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains(_settings.LibraryFolder()) == true &&
+            t.Text.Contains(LibraryPaths.ShortSize(Offered.Sum(x => x.Length)))), "Confirmation shows size and destination");
+        FamilyCheckLog.Click(FindAction(confirm, "Cancel"));
+        await FamilyCheckLog.Until(() => OwnedWindows.Count == 0 && _dialogs == 0, "Cancel full copy");
+        log.Check(_report == null && _entries.Count == 0 && !Busy, "Cancel leaves the library empty");
+        FamilyCheckLog.Click(_chooseAutomatically);
+        var dialog = await WaitForDialog();
+        var boxes = dialog.GetVisualDescendants().OfType<CheckBox>().ToArray();
+        var videos = boxes.Single(c => c.Content?.ToString()?.Contains("video") == true);
+        var photos = boxes.Single(c => c.Content?.ToString()?.Contains("photo") == true);
+        var download = new ScanOptions(_settings.Detector, _settings.Device, _settings.SamplesPerSecond, Subjects.Both)
+            .Models.Any(m => !m.Installed);
+        var scan = FindAction(dialog, download ? "Download and scan" : "Start scan");
+        log.Check(videos.IsChecked == true && photos.IsChecked == false && scan.IsEnabled,
+            "Mixed card initially offers videos only and shows when a download is needed");
+        videos.IsChecked = false;
+        log.Check(!scan.IsEnabled, "Cannot scan an empty selection");
+        photos.IsChecked = true;
+        log.Check(scan.IsEnabled, "Photos can be scanned on their own");
+        await log.Picture(dialog, "04b-scan-options");
+        FamilyCheckLog.Click(FindAction(dialog, "Cancel"));
+        await FamilyCheckLog.Until(() => OwnedWindows.Count == 0 && _dialogs == 0, "Cancel automatic choice");
+        log.Check(_scanReport == null && !Busy && _entries.Count == 0, "Cancelling starts no scan or import");
+    }
+
+    private async Task CheckAutomaticSelection(FamilyCheckLog log, string root)
+    {
+        var items = Offered.Where(x => !x.IsVideo).Take(4).ToArray();
+        var options = new ScanOptions(ScanProfile.Thorough, ScanDevice.Automatic, 2, Subjects.Both);
+        var scanner = new CardScan(_ => new ScanChecks.Simulated(n => n switch
+        {
+            1 or 2 => new(.9f, 0, 0, 0), 3 => new(0, .7f, 0, 0), _ => default
+        }), root);
+        await ScanForSubjects(items, options, [], scanner);
+        log.Check(_scanReport?.Selection().Select(m => m.Item).SequenceEqual(items[1..3]) == true && _entries.Count == 1,
+            "Matches exclude skipped files and nothing is imported until requested");
+        CheckBox? Possible() => this.GetVisualDescendants().OfType<CheckBox>().SingleOrDefault(b => b.Content?.ToString() == "Include possible matches");
+        await FamilyCheckLog.Until(() => Possible() != null, "Scan results did not appear");
+        var toggle = Possible()!;
+        toggle.IsChecked = false;
+        log.Check(_scanReport!.Selection().Length == 1, "Turning off possible matches narrows the import");
+        await FamilyCheckLog.Until(() => _importMatches?.IsAttachedToVisualTree() == true, "Scan results did not refresh");
+        FamilyCheckLog.Click(FindAction(this, "No match ("));
+        await FamilyCheckLog.Until(() => _playerWindow != null, "No-match viewer did not open");
+        await _playerWindow!.CheckScanPick(log);
+        await FamilyCheckLog.Until(() => _playerWindow == null && _importMatches != null, "Scan review did not finish");
+        log.Check(_scanReport.Selection().Select(m => m.Item).SequenceEqual(new[] {items[1], items[3]}),
+            "A newly chosen miss joins the selection");
+        await ScanForSubjects(items, options, [], scanner);
+        log.Check(_scanReport!.Reused == 4 && !_scanReport.IncludePossible && _scanReport.Selection().Length == 2,
+            "Resuming the same scan preserves the review selection");
+        await log.Picture(this, "07d-scan-results");
+        FamilyCheckLog.Click(_importMatches);
+        await FamilyCheckLog.Until(() => !Busy && _report != null, "Importing matches did not finish");
+        log.Check(_report!.Added.Count == 2 && _report.Problems.Count == 0 && _entries.Count == 3,
+            "Only selected files are added by Import matches");
+    }
+
     private async Task CheckDialog(FamilyCheckLog log, Func<Task> action, string name)
     {
         var wait = action();
@@ -292,6 +371,17 @@ internal sealed partial class FamilyWindow
 
 public sealed partial class MainWindow
 {
+    internal async Task CheckScanPick(FamilyCheckLog log)
+    {
+        await FamilyCheckLog.Until(() => _index == 0 && !_waitingPhoto && _image.Source != null, "No-match photo did not load");
+        log.Check(_items.Count == 1 && _state.Text == "No match" &&
+            Avalonia.Automation.AutomationProperties.GetName(_backButton!) == "Back to results",
+            "Scan review shows the selected group without a misleading manual count");
+        FamilyCheckLog.Click(_savePick);
+        log.Check(_items[0].Decision == Decision.Keep, "Choose works in scan review");
+        FamilyCheckLog.Click(_backButton);
+    }
+
     internal async Task CheckMissingItem(FamilyCheckLog log)
     {
         await FamilyCheckLog.Until(() => _index == 0 && !_waitingPhoto, "Missing picture did not finish checking");

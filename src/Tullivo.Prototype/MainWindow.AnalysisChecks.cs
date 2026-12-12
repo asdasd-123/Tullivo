@@ -31,12 +31,12 @@ public sealed partial class MainWindow
         }
         try
         {
-            if (source is null) throw new Exception("Pass the evaluation media directory for --analysis-ui-check.");
+            if (source is null) throw new Exception("Pass a fixture folder containing two cat photos (day.jpg and night.jpg) and a ten-second empty video (empty.mp4) to --analysis-ui-check.");
             var directory = Path.Combine(AppFiles.Root, "Checks", "analysis-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
-            File.Copy(Directory.EnumerateFiles(source, "IM_00014.JPG", SearchOption.AllDirectories).First(), Path.Combine(directory, "0-cat.jpg"));
-            File.Copy(Directory.EnumerateFiles(source, "IM_00021.JPG", SearchOption.AllDirectories).First(), Path.Combine(directory, "1-night.jpg"));
-            File.Copy(Directory.EnumerateFiles(source, "VD_02138.MP4", SearchOption.AllDirectories).First(), Path.Combine(directory, "2-leaf.mp4"));
+            File.Copy(Path.Combine(source, "day.jpg"), Path.Combine(directory, "0-cat.jpg"));
+            File.Copy(Path.Combine(source, "night.jpg"), Path.Combine(directory, "1-night.jpg"));
+            File.Copy(Path.Combine(source, "empty.mp4"), Path.Combine(directory, "2-empty.mp4"));
             File.WriteAllText(Path.Combine(directory, "3-corrupt.jpg"), "not an image");
             var hashes = Directory.GetFiles(directory).ToDictionary(p => p, p => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p))));
             await LoadFolder(directory);

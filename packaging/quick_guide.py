@@ -61,8 +61,8 @@ text(w - 40, 64, "WINDOWS  /  QUICK GUIDE", 10, leaf, True, True)
 rule(102)
 section(136, 1, "Plug in your camera card",
         "Open the robin on your desktop and insert the card. If nothing appears, click <b>Import from card</b>, then <b>Choose a folder</b> and select the card.", 213)
-section(224, 2, "Save your pictures",
-        "Check the folder shown on screen. Type a place such as <b>Garden</b> if you’d like it added to every new picture. Click <b>Import everything</b>.<br/>To pick just a few, click <b>Choose first</b>. Click <b>Choose</b> or <b>Skip</b> as you go, then <b>Done</b> and <b>Import chosen</b>.", 326)
+section(224, 2, "Check the folder, then choose what to save",
+        "<b>Manually choose first</b> lets you click <b>Choose</b> or <b>Skip</b>, then <b>Done</b> and <b>Import chosen</b>. <b>Choose automatically</b> looks for wildlife or people. Check the results before importing as it can miss things. <b>Import everything</b> copies all listed files.", 326)
 section(345, 3, "Wait until copying is complete",
         "Leave the card connected until you see the results. If anything failed, keep the card and click <b>Try again</b>. Once the copies are checked, eject the card in Windows. <b>Your originals stay on the card.</b>", 429)
 section(452, 4, "Find your favourites",
@@ -84,6 +84,6 @@ c.save()
 pdf = PdfReader(out)
 assert len(pdf.pages) == 1
 extracted = " ".join(pdf.pages[0].extract_text().split())
-for phrase in ["My library", "Check for updates", "Choose first", "Import chosen", "Your originals stay on the card", "Show in Explorer"]:
+for phrase in ["My library", "Check for updates", "Manually choose first", "Choose automatically", "Import chosen", "Your originals stay on the card", "Show in Explorer"]:
     assert phrase in extracted, phrase
 print(out)

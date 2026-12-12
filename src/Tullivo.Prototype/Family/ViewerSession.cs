@@ -6,6 +6,8 @@ internal sealed class ViewerSession
 {
     public required List<MediaItem> Items { get; init; }
     public IReadOnlyList<MediaItem>? AllOnCard { get; init; }
+    public IReadOnlyDictionary<string, ScanMatch>? ScanMatches { get; init; }
+    public bool IncludePossible { get; init; }
     public required int Index { get; set; }
     public required bool LowMemory { get; init; }
     public required string[] KnownTags { get; init; }
@@ -39,16 +41,25 @@ internal sealed partial class FamilyWindow
 {
     private MainWindow? _playerWindow;
 
-    private async Task ReviewCard()
+    private async Task ReviewCard(List<MediaItem>? subset = null)
     {
-        if (Busy || _source == null || Offered.Count == 0) return;
-        var resume = Offered.FindIndex(x => ReferenceEquals(x, _items[_resume]));
-        if (resume < 0) resume = Math.Max(0, Offered.FindIndex(x => x.Decision == Decision.Unreviewed));
+        var items = subset ?? Offered;
+        if (Busy || _source == null || items.Count == 0) return;
+        var resume = items.FindIndex(x => ReferenceEquals(x, _items[_resume]));
+        if (resume < 0) resume = Math.Max(0, items.FindIndex(x => x.Decision == Decision.Unreviewed));
         var session = new ViewerSession
         {
-            Root = _source, Items = Offered, AllOnCard = _items, Index = resume, LowMemory = _settings.LowMemory, KnownTags = SavedTags(), Playback = _playback
+            ScanMatches = subset == null ? null : _scanReport?.Checked.ToDictionary(x => x.Item.Identity),
+            IncludePossible = _scanReport?.IncludePossible == true,
+            Root = _source, Items = items, AllOnCard = _items, Index = resume, LowMemory = _settings.LowMemory, KnownTags = SavedTags(), Playback = _playback
         };
+        var alreadyChosen = subset?.Where(x => x.Decision == Decision.Keep).Select(x => x.Identity).ToHashSet();
         await OpenViewer(session);
+        if (alreadyChosen != null && _scanReport != null)
+        {
+            foreach (var item in items.Where(x => x.Decision == Decision.Keep && !alreadyChosen.Contains(x.Identity)))
+                _scanReport.PickedInReview.Add(item.Identity);
+        }
         _resume = _items.IndexOf(session.Items[session.Index]);
         OpenImport();
     }

@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace Tullivo.Prototype;
 
 internal sealed record KnownCard(string Key, string Name, string[] UsualTags);
-internal sealed record LibrarySettings(string? Folder = null, bool LowMemory = true, KnownCard[]? Cards = null)
+internal sealed record LibrarySettings(string? Folder = null, bool LowMemory = true, KnownCard[]? Cards = null,
+    ScanProfile Detector = ScanProfile.Thorough, ScanDevice Device = ScanDevice.Automatic, int SamplesPerSecond = 2)
 {
     public static string DefaultFolder
     {
@@ -39,7 +40,12 @@ internal sealed record LibrarySettings(string? Folder = null, bool LowMemory = t
         }
         if (settings.Cards?.Any(c => c == null || string.IsNullOrWhiteSpace(c.Key) || c.UsualTags == null) == true)
             throw new InvalidDataException("The list of remembered cards could not be read.");
-        return settings;
+        return settings with
+        {
+            Detector = Enum.IsDefined(settings.Detector) ? settings.Detector : ScanProfile.Thorough,
+            Device = Enum.IsDefined(settings.Device) ? settings.Device : ScanDevice.Automatic,
+            SamplesPerSecond = settings.SamplesPerSecond is 1 or 2 or 4 or 8 ? settings.SamplesPerSecond : 2
+        };
     }
 
     public LibrarySettings Save()

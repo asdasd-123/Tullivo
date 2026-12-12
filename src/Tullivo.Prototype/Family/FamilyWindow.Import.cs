@@ -24,7 +24,8 @@ internal sealed partial class FamilyWindow
     private string _cardName = "";
     private ImportReport? _report;
     private int _requested;
-    private bool _pickedOnly;
+    private sealed record ImportPlan(MediaItem[] Items, IReadOnlyDictionary<string, ScanMatch>? Matches = null);
+    private ImportPlan? _retry;
     private Button? _startImport;
     private Button? _chooseFirst;
     private TextBox? _tagBatch;
@@ -36,7 +37,9 @@ internal sealed partial class FamilyWindow
         if (Busy) return;
         SetPage(false);
         _startImport = _chooseFirst = null; _tagBatch = _nameCard = null; _remember = null;
-        var page = _report != null ? ImportFinished(_report) : _source == null ? WaitingForCard() : ReadyToImport();
+        _chooseAutomatically = _importMatches = _everything = null;
+        var page = _report != null ? ImportFinished(_report) : _source == null ? WaitingForCard() :
+            _showResults && _scanReport != null ? DetectionResults(_scanReport) : ReadyToImport();
         // Scroll only if the work area or Windows text scaling needs the extra room.
         _body.Content = Scroll(Centre(page, 1000));
     }
@@ -50,7 +53,7 @@ internal sealed partial class FamilyWindow
         Control[] cards = _cards.Select(c => (Control)Button(CardTitle(c), () => _ = ScanSource(c.Source, c),
             "card", Tone.Selected)).ToArray();
         var intro = Stack(15,
-            heading, Text("Tullivo will look for photos and videos. You can copy them all or pick your favourites first.", 17, Muted),
+            heading, Text("Pick your favourites, look for wildlife and people automatically, or copy everything.", 17, Muted),
             choose, Text("You can also choose a card or folder yourself.", 14, Muted));
         if (cards.Length > 0)
         {
@@ -90,6 +93,8 @@ internal sealed partial class FamilyWindow
     private void ForgetSource()
     {
         _source = null; _sourceCard = null; _items = []; _resume = 0; _report = null;
+        _scanReport = null; _showResults = false; _retry = null;
+        _scanPhotos = _scanVideos = null;
         _newItems = null; _savedOnCard = null; _canCompare = false;
         _batchTags = _cardName = ""; _rememberCard = false; _scanWarnings = 0;
     }
@@ -217,15 +222,24 @@ internal sealed partial class FamilyWindow
         if (reviewed) actions.Children.Add(Text($"{chosen:N0} chosen   ·   {skipped:N0} skipped   ·   {unmarked:N0} still to review", 16, Pine, true));
         if (_scanWarnings > 0)
             actions.Children.Add(Text($"Windows could not read {Count(_scanWarnings, "folder")}. Only the files listed above can be copied.", 15, Warning, true));
-        _chooseFirst = Button(reviewed ? "Continue choosing" : "Choose first", () => _ = ReviewCard(), "photo",
-            reviewed && chosen == 0 ? Tone.Primary : Tone.Secondary);
-        _startImport = Button(reviewed ? $"Import {chosen:N0} chosen" : _newItems != null ? "Import new files" : "Import everything",
-            () => _ = BeginImport(reviewed), "import", Tone.Primary);
-        var buttons = new List<Control>();
-        if (!reviewed || chosen > 0) buttons.Add(_startImport);
-        buttons.Add(_chooseFirst);
-        if (reviewed) buttons.Add(Button(_newItems != null ? "Import all new files…" : "Import everything…", () => _ = ConfirmEverything(), tone: Tone.Subtle, small: true));
+        _chooseFirst = Button(reviewed ? "Continue choosing" : "Manually choose first", () => _ = ReviewCard(), "photo",
+            chosen > 0 ? Tone.Secondary : Tone.Primary);
+        var automatic = _chooseAutomatically = Button("Choose automatically", () => _ = DetectionDialog(), "search", Tone.Selected);
+        ToolTip.SetTip(automatic, "Find videos or photos that may show wildlife or people before you copy anything.");
+        var all = _everything = Button(_newItems != null ? "Import all new files…" : "Import everything…",
+            () => _ = ConfirmEverything(), "import", Tone.Secondary);
+        var buttons = new List<Control> { _chooseFirst, automatic, all };
+        if (chosen > 0)
+        {
+            var bytes = offered.Where(x => x.Decision == Decision.Keep).Sum(x => x.Length);
+            _startImport = Button($"Import {chosen:N0} chosen · {LibraryPaths.ShortSize(bytes)}",
+                () => _ = ImportSelection(new ImportPlan(Offered.Where(x => x.Decision == Decision.Keep).ToArray())), "import", Tone.Primary);
+            actions.Children.Add(_startImport);
+        }
+        if (_scanReport != null)
+            actions.Children.Add(Button("Back to scan results", () => { _showResults = true; OpenImport(); }, "back", Tone.Subtle, true));
         actions.Children.Add(Wrap(10, buttons.ToArray()));
+        actions.Children.Add(Text("The automatic scan looks for wildlife and people. You decide what to copy afterwards.", 15, Muted));
         var safety = Columns("Auto,*", 7, Glyph("check-circle", Pine, 17), Text("Originals stay on the card. Copies are checked and duplicates are skipped.", 14, Muted));
         var main = Panel(Stack(17, summary, Divider(), options, Divider(), actions));
         return Stack(15, top, main, Destination(), Columns("*,Auto", 10, safety, extra));
@@ -240,6 +254,7 @@ internal sealed partial class FamilyWindow
 
     private void ShowWholeCard()
     {
+        _scanReport = null; _showResults = false;
         _newItems = null;
         _resume = Math.Clamp(_resume, 0, Math.Max(0, _items.Count - 1));
         ClearNotice();
@@ -268,23 +283,29 @@ internal sealed partial class FamilyWindow
             _savedOnCard = await Task.Run(() => LibraryImport.FindSaved(library, source, _items, token, progress), token);
             if (_savedOnCard.Count == 0) { Notice("All the files on this card are new."); return; }
             _newItems = _items.Where(x => !_savedOnCard.ContainsKey(x.Identity)).ToList();
+            _scanReport = null; _showResults = false;
         });
         OpenImport();
     }
 
     private async Task ConfirmEverything()
     {
-        if (await Confirm("Include all files?", "This will also copy the items you skipped or haven’t reviewed. Your choices and the originals on the card will stay as they are.",
-            "Copy everything")) await BeginImport(false);
+        if (Busy || _source == null) return;
+        var files = Offered.ToArray();
+        var size = LibraryPaths.ShortSize(files.Sum(x => x.Length));
+        var skipped = files.Any(x => x.Decision == Decision.Discard) ? "This includes files you skipped. " : "";
+        if (await Confirm($"Import {Count(files.Length, "file")}?",
+            $"Tullivo will copy up to {size} to\n{_settings.LibraryFolder()}\n\n{skipped}Identical copies are skipped. Originals stay on the card.",
+            "Copy everything")) await ImportSelection(new ImportPlan(files));
     }
 
-    private async Task BeginImport(bool chosenOnly)
+    private async Task ImportSelection(ImportPlan plan)
     {
         if (Busy || _source == null) return;
         var folder = _source;
-        var selected = chosenOnly ? Offered.Where(x => x.Decision == Decision.Keep).ToArray() : Offered.ToArray();
+        var selected = plan.Items;
         if (selected.Length == 0) return;
-        _pickedOnly = chosenOnly;
+        _retry = plan;
         _requested = selected.Length;
         ClearNotice();
         _report = null;
@@ -312,7 +333,7 @@ internal sealed partial class FamilyWindow
                 percent.Text = $"{Math.Min(99, (int)(p.Fraction * 100))}%";
                 status.Text = $"{p.Action} {p.Current:N0} of {p.Count:N0}    ·    {p.Name}";
             });
-            _report = await Task.Run(() => LibraryImport.Copy(library, folder, selected, tags, token, progress));
+            _report = await Task.Run(() => LibraryImport.Copy(library, folder, selected, tags, token, progress, plan.Matches));
             if (_report.Seen.Count > 0 && _sourceCard?.Key is { } key)
             {
                 var next = _rememberCard ? _settings.Remember(new KnownCard(key,
@@ -360,7 +381,8 @@ internal sealed partial class FamilyWindow
         }
         var actions = new List<Control>();
         if (partial) actions.Add(Button("View these files", () => OpenGallery(report.Seen), "gallery", Tone.Primary));
-        if (!success) actions.Add(Button("Try again", () => _ = BeginImport(_pickedOnly), "refresh", partial ? Tone.Secondary : Tone.Primary));
+        if (!success && _retry is { } plan)
+            actions.Add(Button("Try again", () => _ = ImportSelection(plan), "refresh", partial ? Tone.Secondary : Tone.Primary));
         actions.Add(Button("Another import", () => { ClearNotice(); ForgetSource(); OpenImport(); }, "card"));
         if (partial) actions.Add(Button("Open folder", () => TryShell(() => DesktopIntegration.OpenFolder(_settings.LibraryFolder())), "folder", Tone.Subtle));
         results.Children.Add(Divider());

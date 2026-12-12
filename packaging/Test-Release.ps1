@@ -1,14 +1,14 @@
 [CmdletBinding()]
 param(
     [string]$AppDirectory,
-    [ValidateSet('library-check','update-check','family-check','watch-check','self-test','ui-check','warm-check','log-check','scale-check','shell-check')]
-    [string[]]$Check = @('library-check','update-check','family-check','watch-check','self-test','ui-check','warm-check','log-check'),
+    [ValidateSet('library-check','scan-check','update-check','family-check','watch-check','self-test','ui-check','warm-check','log-check','scale-check','shell-check')]
+    [string[]]$Check = @('library-check','scan-check','update-check','family-check','watch-check','self-test','ui-check','warm-check','log-check'),
     [string]$CameraSamples,
     [switch]$Signed
 )
 
 # Exercise a shipped copy, independently of any running library or watcher.
-# The optional camera parameter is for the original private evaluation set.
+# The optional camera folder supplies sample JPEGs and a video for playback checks.
 # Never place logs, test data or generated settings inside the app or library.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'

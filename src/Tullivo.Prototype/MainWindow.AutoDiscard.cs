@@ -34,7 +34,9 @@ public sealed partial class MainWindow
         _discardVisibleSince = null;
     }
 
-    private void TickDiscardHold()
+    private void TickDiscardHold() => TickDiscardHold(Stopwatch.GetTimestamp());
+
+    private void TickDiscardHold(long now)
     {
         if (!_discardTimer.IsEnabled) return;
         if (_closing || !_down.Contains(Key.D) || !ReviewShortcutsAvailable
@@ -52,10 +54,10 @@ public sealed partial class MainWindow
             StopDiscardHold();
             return;
         }
-        _discardVisibleSince ??= Stopwatch.GetTimestamp();
+        _discardVisibleSince ??= now;
         var interval = Math.Clamp((double)(_discardInterval.Value ?? 250), 100, 5000);
-        if (Stopwatch.GetElapsedTime(_discardHeldSince).TotalMilliseconds < 1000
-            || Stopwatch.GetElapsedTime(_discardVisibleSince.Value).TotalMilliseconds < interval) return;
+        if (Stopwatch.GetElapsedTime(_discardHeldSince, now).TotalMilliseconds < 1000
+            || Stopwatch.GetElapsedTime(_discardVisibleSince.Value, now).TotalMilliseconds < interval) return;
 
         int previous = _index;
         _autoDiscardAdvancing = true;
@@ -77,7 +79,10 @@ public sealed partial class MainWindow
             KeyEvent(Key.D, true);
             if (_index != 1) throw new Exception("A D tap did not immediately discard and advance.");
             KeyEvent(Key.D, true); // OS repeat must not bypass the hold delay.
-            await Task.Delay(700);
+            // A timer callback can arrive late on a busy PC. Drive the same
+            // handler with exact monotonic times to test the lower bounds.
+            TickDiscardHold(_discardHeldSince);
+            TickDiscardHold(_discardHeldSince + Stopwatch.Frequency * 999 / 1000);
             if (_index != 1) throw new Exception("Holding D discarded before one second.");
             var deadline = Stopwatch.StartNew();
             while (_index == 1 && deadline.ElapsedMilliseconds < 2500) await Task.Delay(10);
@@ -101,8 +106,9 @@ public sealed partial class MainWindow
                 throw new Exception("Loading time counted toward auto-discard.");
             _waitingPhoto = false;
             DisplayPhoto(false);
-            TickDiscardHold();
-            await Task.Delay(300);
+            var displayed = Stopwatch.GetTimestamp();
+            TickDiscardHold(displayed);
+            TickDiscardHold(displayed + Stopwatch.Frequency * 499 / 1000);
             if (_index != 1) throw new Exception("Configured 500 ms dwell was ignored.");
             deadline.Restart();
             while (_index == 1 && deadline.ElapsedMilliseconds < 2500) await Task.Delay(10);

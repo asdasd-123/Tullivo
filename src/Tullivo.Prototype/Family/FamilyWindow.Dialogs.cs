@@ -120,6 +120,8 @@ internal sealed partial class FamilyWindow
         var watch = Stack(3, auto, Text("Starts quietly when you sign in to Windows. Closing the window leaves the card watcher running. Right-click the robin by the clock to quit. Keep the app in the same folder.", 14, Muted));
         var memory = new CheckBox { IsChecked = settings.LowMemory, Content = Text("Use less memory", 16, Ink, true) };
         var speed = Stack(3, memory, Text("Recommended for older computers. Tullivo still prepares the next photos and videos as you browse.", 14, Muted));
+        var detection = DetectorPreferences(settings, (profile, device, rate) =>
+            settings = settings with { Detector = profile, Device = device, SamplesPerSecond = rate });
         var updateHint = Text("Checks GitHub only when you ask.", 14, Muted);
         var check = Button("Check for updates", () =>
         {
@@ -135,7 +137,7 @@ internal sealed partial class FamilyWindow
         check.IsEnabled = OperatingSystem.IsWindows();
         ToolTip.SetTip(check, "Look for a new Tullivo release on GitHub");
         var updates = Columns("*,Auto", 16, Stack(3, SmallTitle($"Tullivo {UpdateFeed.Current}"), updateHint), check);
-        var content = Stack(16, updates, Divider(), folder, Divider(), watch, speed);
+        var content = Stack(16, updates, Divider(), folder, Divider(), watch, speed, Divider(), detection);
         if (settings.Cards is { Length: > 0 })
         {
             var cards = Stack(7, Divider(), SmallTitle("Remembered cards"));
@@ -184,7 +186,8 @@ internal sealed partial class FamilyWindow
         Control Part(string icon, string name, string text) =>
             Columns("Auto,*", 13, Panel(Glyph(icon), 11, Mist, false, 10), Stack(4, Text(name, 16, Ink, true), Text(text, 15, Muted)));
         var content = Stack(20,
-            Part("card", "Bring pictures in", "Plug in a card or choose its folder. Use Import everything to save a copy of each file, or Choose first to review. No files are removed from the card."),
+            Part("card", "Bring pictures in", "Plug in a card or choose its folder. Pick Manually choose first to browse, or Import everything to copy all listed files. Originals stay on the card."),
+            Part("search", "Choose automatically", "Look for animals or people on this PC. The first scan needs a free detector download. Check possible matches and any unreadable files before reusing your card. You can change the detector in Settings."),
             Part("check-circle", "Choose what to keep", "Use the left and right arrows to browse. Press S to choose, D to skip and Ctrl + Z to undo. When you’re done, go back and press Import chosen."),
             Part("tag", "Add a name or place", "Open a picture, then choose an animal or place on the right. You can also type your own tags and notes. The heart marks a favourite."),
             Part("search", "Find wildlife again", "Open My library and type a word such as deer, Garden or May. Use Filters to choose dates. Select a result to browse the matches."),

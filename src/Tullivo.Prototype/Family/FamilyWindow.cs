@@ -203,6 +203,7 @@ internal sealed partial class FamilyWindow : Window
         _library?.Dispose();
         _library = opened.catalogue;
         _entries = opened.all;
+        _scanReport = null; _showResults = false;
         RefreshComparison();
         ResetGallery();
         _report = null;

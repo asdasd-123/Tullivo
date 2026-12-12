@@ -21,7 +21,7 @@ function Confirm-PackageHash([string]$path) {
 $expectedFiles = @{}
 foreach ($file in Get-ChildItem -LiteralPath $source -File -Force -Recurse) {
     $name = $file.FullName.Substring($source.Length + 1)
-    if ($name -notmatch '^(Tullivo\.exe|Tullivo-Quick-Guide\.pdf|START HERE\.txt|Analysis\\worker\.py|Notices\\[^\\]+\.txt|libvlc\\win-x64\\.+)$' -or
+    if ($name -notmatch '^(Tullivo\.exe|DirectML\.dll|Tullivo-Quick-Guide\.pdf|START HERE\.txt|Analysis\\worker\.py|Notices\\[^\\]+\.txt|libvlc\\win-x64\\.+)$' -or
         $name -match '\.(mp4|mov|jpg|jpeg|avi|webp|wmv|mkv|db|zip|pdb|onnx|pt|partial|csv|log)$' -or
         ($name -match '\.(png|json)$' -and $name -notmatch '^libvlc\\win-x64\\lua\\http\\')) {
         throw "Unexpected file in package  $name"
@@ -30,6 +30,8 @@ foreach ($file in Get-ChildItem -LiteralPath $source -File -Force -Recurse) {
     $expectedFiles.Add($name,(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash)
 }
 foreach ($file in @('Tullivo.exe', 'Tullivo-Quick-Guide.pdf', 'START HERE.txt', 'Notices\Components.txt', 'Notices\packages.txt', 'Analysis\worker.py',
+    'DirectML.dll', 'Notices\Tullivo.txt', 'Notices\Microsoft.ML.OnnxRuntime.DirectML.txt', 'Notices\Microsoft.AI.DirectML.txt', 'Notices\Vortice-SharpGen.txt',
+    'libvlc\win-x64\plugins\stream_out\libstream_out_smem_plugin.dll', 'libvlc\win-x64\plugins\stream_out\libstream_out_transcode_plugin.dll',
     'libvlc\win-x64\libvlc.dll', 'libvlc\win-x64\libvlccore.dll', 'libvlc\win-x64\plugins\plugins.dat',
     'libvlc\win-x64\plugins\codec\libavcodec_plugin.dll')) {
     if (!$expectedFiles.ContainsKey($file)) { throw "Missing file  $file" }

@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -lt 7 -or !$IsWindows) { throw 'Use PowerShell 7 on the Windows release PC.' }
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $publicPath = Join-Path $PSScriptRoot 'update-public.txt'
-$keyFolder = Join-Path $projectRoot '.tools\signing'
+$keyFolder = if ($env:TULLIVO_SIGNING_DIRECTORY) { $env:TULLIVO_SIGNING_DIRECTORY } else { Join-Path $projectRoot '.tools\signing' }
 $privatePath = Join-Path $keyFolder 'Tullivo.dpapi'
 $algorithm = [Security.Cryptography.HashAlgorithmName]::SHA256
 $scope = [Security.Cryptography.DataProtectionScope]::CurrentUser
